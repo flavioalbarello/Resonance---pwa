@@ -1,0 +1,7 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <!-- quattro corde e una chiave di Fa stilizzata -->
+  <path android:strokeColor="#E9B949" android:strokeWidth="2.2" android:pathData="M30,40 L78,40 M30,48 L78,48 M30,56 L78,56 M30,64 L78,64"/>
+  <path android:fillColor="#FFFFFF" android:pathData="M44,52 a8,8 0 1,1 8,-8 a3,3 0 1,1 -3,-3"/>
+  <path android:fillColor="#FFFFFF" android:pathData="M62,44 m-2.4,0 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0 M62,52 m-2.4,0 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0"/>
+  <path android:strokeColor="#FFFFFF" android:strokeWidth="3" android:pathData="M52,44 Q52,62 34,70"/>
+</vector>

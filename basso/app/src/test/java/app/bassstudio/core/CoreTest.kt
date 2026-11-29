@@ -1,0 +1,126 @@
+package app.bassstudio.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
+
+class CoreTest {
+    private val std4 = Tunings.standard(4).strings
+
+    @Test fun spelling() {
+        assertEquals("Mi1", Pitch.name(28))
+        assertEquals("E1", Pitch.name(28, italian = false))
+        assertEquals("Fa♯0", Pitch.name(18))
+        assertEquals("Si♭1", Pitch.name(34, keyFifths = -1))
+        assertEquals("La♯1", Pitch.name(34, keyFifths = 2))
+        assertEquals("Mi♭ magg.", Speller.keyName(-3))
+        assertEquals(28, Speller.midiOf(Speller.spell(28, 0).diatonic, 0))
+    }
+
+    @Test fun frettingPrefersCompactHand() {
+        // La1 Si1 Do♯2 Re2: su un basso a 4 resta in posizione (corda di La e di Re)
+        val s = Song("x", "x", std4, events = listOf(33, 35, 37, 38).map { Event(4, Note(it)) })
+        val r = Fretting.assign(s)
+        val frets = r.events.map { it.note!!.fret }
+        assertEquals(listOf(0, 2, 4), frets.take(3))
+        assertTrue(frets.filter { it > 0 }.let { it.max() - it.min() } <= 3) // resta in una posizione
+    }
+
+    @Test fun outOfRangeNotesStayUnplaced() {
+        val s = Song("x", "x", std4, events = listOf(Event(4, Note(23))))
+        assertTrue(!Fretting.assign(s).events[0].note!!.placed)
+        val s5 = Fretting.retune(s, Tunings.standard(5).strings, keepPitches = true)
+        assertEquals(0 to 0, s5.events[0].note!!.let { it.string to it.fret })
+    }
+
+    @Test fun retuneKeepingFretsAddsLowString() {
+        val s = Fretting.assign(Song("x", "x", std4, events = listOf(Event(4, Note(28)))))
+        val r = Fretting.retune(s, Tunings.standard(5).strings, keepPitches = false)
+        assertEquals(1, r.events[0].note!!.string) // il Mi resta il Mi
+        assertEquals(28, r.events[0].note!!.midi)
+    }
+
+    @Test fun layoutSplitsAcrossBarlines() {
+        val s = Song("x", "x", std4, events = listOf(Event(12, Note(28)), Event(8, Note(33))))
+        val m = MeasureLayouter.layout(s)
+        assertEquals(2, m.size)
+        val second = m[0].pieces.last()
+        assertTrue(second.tieToNext)
+        assertEquals(4, second.dur)
+        assertTrue(m[1].pieces.first().tieFromPrev)
+        // la battuta finale è completata da pause
+        assertEquals(16, m[1].pieces.sumOf { it.dur })
+    }
+
+    @Test fun asciiRoundTrip() {
+        val s = Fretting.assign(Song("x", "Giro", std4, bpm = 90, events = listOf(
+            Event(4, Note(28)), Event(2, Note(31)), Event(2, Note(33)), Event(4, null), Event(4, Note(40)),
+            Event(8, Note(45)), Event(8, Note(38)))))
+        val text = AsciiTab.export(s)
+        val back = AsciiTab.parse(text).song
+        assertEquals(s.events.filter { it.note != null }.map { it.note!!.midi }, back.events.filter { it.note != null }.map { it.note!!.midi })
+        assertEquals(s.totalTicks, back.totalTicks)
+    }
+
+    @Test fun asciiParsesWebStyleTab() {
+        val txt = """
+            G|----------------|----------------|
+            D|----------------|-------5---7----|
+            A|------3---5-----|-5--------------|
+            E|-0--------------|----------------|
+        """.trimIndent()
+        val p = AsciiTab.parse(txt)
+        val notes = p.song.events.mapNotNull { it.note }
+        assertEquals(listOf(28, 36, 38, 38, 43, 45), notes.map { it.midi })
+    }
+
+    @Test fun musicXmlHasTabTechnical() {
+        val s = Fretting.assign(Song("x", "x", std4, events = listOf(Event(4, Note(28)))))
+        val xml = MusicXml.export(s)
+        assertTrue(xml.contains("<string>4</string><fret>0</fret>"))
+        assertTrue(xml.contains("<step>E</step><octave>2</octave>"))
+    }
+
+    @Test fun yinFindsLowBString() {
+        // Si0 a 30,87 Hz con armoniche: la fondamentale va trovata, non l'ottava
+        val f = Pitch.frequency(23.0)
+        val sr = Transcriber.SR
+        val x = FloatArray(sr) { i -> val t = i.toDouble() / sr; (0.6 * sin(2 * PI * f * t) + 0.5 * sin(4 * PI * f * t) + 0.3 * sin(6 * PI * f * t)).toFloat() }
+        val frames = Transcriber.analyze(x)
+        val mids = frames.mapNotNull { it.midi }
+        assertTrue(mids.size > frames.size * 0.8)
+        val med = mids.sorted()[mids.size / 2]
+        assertEquals(23.0, med, 0.3)
+    }
+
+    @Test fun transcribesSynthesizedLine() {
+        // la linea suonata dal sintetizzatore deve tornare uguale dalla trascrizione
+        val pattern = listOf(28 to 4, 28 to 2, 31 to 2, 33 to 4, 35 to 2, 36 to 2, 38 to 4, 33 to 4, 26 to 8, 40 to 2, 38 to 2, 36 to 4)
+        val song = Song("x", "x", Tunings.standard(5).strings, bpm = 96, events = pattern.map { (m, d) -> Event(d, Note(m)) })
+        val audio = Synth.render(song, sr = 44100, seed = 7)
+        val mono = FloatArray(audio.pcm.size) { audio.pcm[it] / 32768f }
+        val r = Transcriber.transcribe(mono, 44100, bpmOverride = 96.0)
+        val got = r.notes.map { it.midi }
+        assertEquals(pattern.map { it.first }, got)
+        val ev = Transcriber.quantize(r.notes, 96.0, r.offset)
+        val notes = ev.filter { it.note != null }
+        assertEquals(pattern.map { it.second }, notes.map { it.dur })
+    }
+
+    @Test fun tempoEstimate() {
+        val pattern = List(24) { i -> listOf(28, 31, 33, 35)[i % 4] to 2 }
+        val song = Song("x", "x", std4, bpm = 120, events = pattern.map { (m, d) -> Event(d, Note(m)) })
+        val audio = Synth.render(song, seed = 3)
+        val r = Transcriber.transcribe(FloatArray(audio.pcm.size) { audio.pcm[it] / 32768f }, audio.sampleRate)
+        assertTrue("bpm ${r.bpm}", abs(r.bpm - 120) < 3 || abs(r.bpm - 60) < 2 || abs(r.bpm - 240) < 4)
+    }
+
+    @Test fun fftRoundTrip() {
+        val re = DoubleArray(16) { it.toDouble() }; val im = DoubleArray(16)
+        Fft.transform(re, im, false); Fft.transform(re, im, true)
+        re.forEachIndexed { i, v -> assertEquals(i.toDouble(), v, 1e-9) }
+    }
+}
