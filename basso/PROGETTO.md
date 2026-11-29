@@ -29,7 +29,7 @@ strumenti**: vedi «Verso Resonance» in fondo. Fino ad allora non condivide cod
 | `audio/` | decodifica (MediaCodec), riproduzione (AudioTrack, MediaPlayer) |
 | `ui/` | Compose: libreria, editor, trascrizione, esercizi |
 
-`core/` non dipende da Android: si prova sulla JVM. Font musicale: Bravura (SIL OFL, `BRAVURA_LICENSE.txt`).
+`core/` non dipende da Android: si prova sulla JVM. Font musicale: Bravura (SIL OFL, `app/src/main/BRAVURA_LICENSE.txt`).
 
 ## Costruire
 - CI: `.github/workflows/basso.yml`, a ogni push su `basso/**`: prove → APK firmato con la chiave di Resonance
