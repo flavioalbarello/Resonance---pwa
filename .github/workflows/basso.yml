@@ -1,0 +1,47 @@
+# Bass Studio (basso/): progetto separato da Resonance, stesso repository. Si costruisce solo
+# quando cambia basso/**. Firma con la stessa chiave dell'APK di Resonance (segreti già presenti):
+# così ogni versione si installa sopra la precedente. Senza segreti esce un APK di debug.
+name: basso
+
+on:
+  push:
+    paths: ["basso/**", ".github/workflows/basso.yml"]
+  pull_request:
+    paths: ["basso/**", ".github/workflows/basso.yml"]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: basso
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Prove (musica, esercizi, trascrizione, schermate)
+        run: ./gradlew testDebugUnitTest --console=plain
+      - name: Chiave di firma dai segreti, se c'è
+        env:
+          KEYSTORE_B64: ${{ secrets.RESONANCE_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/bass.jks"
+            echo "BASS_KEYSTORE=$RUNNER_TEMP/bass.jks" >> "$GITHUB_ENV"
+          fi
+      - name: APK
+        env:
+          BASS_KEYSTORE_PASSWORD: ${{ secrets.RESONANCE_KEYSTORE_PASSWORD }}
+          BASS_KEY_ALIAS: resonance
+        run: |
+          if [ -n "$BASS_KEYSTORE" ]; then ./gradlew assembleRelease --console=plain; else ./gradlew assembleDebug --console=plain; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bass-studio-apk
+          path: |
+            basso/app/build/outputs/apk/**/*.apk
+            basso/app/build/schermate/*.png

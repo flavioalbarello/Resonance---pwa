@@ -25,6 +25,12 @@ Dal 01/10/2026 l'APK esce in **due app da un codice solo** (flavor `dev` del Gho
 altri, senza): nessun interruttore dentro l'app, e la base si costruisce solo da una versione promossa. Perché, e come,
 in `android/PROGETTO.md` → «Due app da un codice solo».
 
+## Bass Studio in `basso/` (dal 29/11/2026)
+App Android per lo studio del basso: **progetto separato**, ospitato qui per scelta del Ghost. Non tocca la PWA
+né `android/`, e non va su Vercel (`.vercelignore`). In futuro sarà assorbita in Resonance come base per lo studio
+di altri strumenti, quando il Ghost avrà chiarito come: fino ad allora **non integrarla di iniziativa**.
+Tutto in `basso/PROGETTO.md`; CI in `.github/workflows/basso.yml`.
+
 ## Build step — una scelta, non un divieto (G.8, emendato il 12/08/2026)
 **Nessun bundler in uso oggi**: Preact + htm da file vendored, si modifica `app.js` e si ricarica.
 
