@@ -198,7 +198,7 @@ fun PracticeScreen(def: ExerciseDef, progress: Progress, tuning: List<Int>, ital
                         FilledTonalButton(onClick = {
                             if (playing) stop() else {
                                 playing = true
-                                player.playSynth(song, 0, 1.0, loop, click, onEvent = { playIdx = it }, onEnd = { playing = false; playIdx = -1 })
+                                player.play(song, 0, Prefs.voice(ctx), 1.0, loop, click, onEvent = { playIdx = it }, onEnd = { playing = false; playIdx = -1 })
                             }
                         }) { Text(if (playing) "■ Stop" else "▶ Suona") }
                         OutlinedButton(onClick = { stop(); bpm = (bpm - 4).coerceAtLeast(30) }, contentPadding = PaddingValues(8.dp)) { Text("−4") }

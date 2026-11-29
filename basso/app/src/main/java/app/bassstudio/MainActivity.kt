@@ -57,6 +57,8 @@ class MainActivity : ComponentActivity() {
                 var screen by remember { mutableStateOf<Screen>(Screen.Library) }
                 var progress by remember { mutableStateOf(PracticeStore.load(this)) }
                 var exTuning by remember { mutableStateOf(PracticeStore.tuning(this)) }
+                var folders by remember { mutableStateOf(Prefs.folders(this)) }
+                var folder by remember { mutableStateOf("") }
                 shared?.let { u -> shared = null; screen = Screen.Transcribe(u) }
                 when (val s = screen) {
                     Screen.Library, Screen.Exercises -> HomeTabs(screen == Screen.Exercises, { screen = if (it) Screen.Exercises else Screen.Library }, {
@@ -65,14 +67,18 @@ class MainActivity : ComponentActivity() {
                     }) { LibraryScreen(
                         songs, italian, onItalian = { italian = it; Prefs.setItalian(this, it) },
                         onOpen = { screen = Screen.Editor(it) },
-                        onCreate = { p ->
-                            val song = store.save(Song(id = "", title = p.title, tuning = p.tuning, bpm = p.bpm, beats = p.beats, beatUnit = p.beatUnit, keyFifths = p.key))
+                        onCreate = { p, f ->
+                            val song = store.save(Song(id = "", title = p.title, tuning = p.tuning, bpm = p.bpm, beats = p.beats, beatUnit = p.beatUnit, keyFifths = p.key, folder = f))
                             songs = store.list(); screen = Screen.Editor(song)
                         },
                         onImported = { song -> val saved = store.save(song); songs = store.list(); screen = Screen.Editor(saved) },
                         onTranscribe = { screen = Screen.Transcribe(null) },
                         onDelete = { store.delete(it.id); songs = store.list() },
                         onDuplicate = { store.duplicate(it); songs = store.list() },
+                        folders = folders,
+                        onMove = { song, f -> store.save(song.copy(folder = f)); songs = store.list() },
+                        onFolders = { folders = it; Prefs.setFolders(this, it) },
+                        folder = folder, onFolder = { folder = it },
                     ) }
                     is Screen.Practice -> {
                         val def = Exercises.byId(s.id)
@@ -81,7 +87,7 @@ class MainActivity : ComponentActivity() {
                                 progress = progress + (def.id to Coach.record(Coach.progressOf(progress, def.id), bpm, param, System.currentTimeMillis()))
                                 PracticeStore.save(this, progress)
                             },
-                            onCopy = { song -> val saved = store.save(song); songs = store.list(); screen = Screen.Editor(saved) },
+                            onCopy = { song -> val saved = store.save(song.copy(folder = folder)); songs = store.list(); screen = Screen.Editor(saved) },
                             onBack = { screen = Screen.Exercises })
                     }
                     is Screen.Editor -> EditorScreen(s.song, italian,
@@ -95,7 +101,7 @@ class MainActivity : ComponentActivity() {
                             songs = store.list(); screen = Screen.Library
                         })
                     is Screen.Transcribe -> TranscribeScreen(s.uri, italian,
-                        onDone = { song -> val saved = store.save(song); songs = store.list(); screen = Screen.Editor(saved) },
+                        onDone = { song -> val saved = store.save(song.copy(folder = folder)); songs = store.list(); screen = Screen.Editor(saved) },
                         onBack = { screen = Screen.Library })
                 }
             }

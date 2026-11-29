@@ -100,8 +100,8 @@ object Tunings {
             TuningPreset("Fa♯ grave (Fa♯ Si Mi La Re Sol)", listOf(18, 23, 28, 33, 38, 43)),
         ),
         7 to listOf(
-            TuningPreset("Standard (Fa♯ Si Mi La Re Sol Do)", listOf(18, 23, 28, 33, 38, 43, 48)),
-            TuningPreset("Si grave, Fa acuto (Si Mi La Re Sol Do Fa)", listOf(23, 28, 33, 38, 43, 48, 53)),
+            TuningPreset("Standard (Si Mi La Re Sol Do Fa)", listOf(23, 28, 33, 38, 43, 48, 53)),
+            TuningPreset("Fa♯ grave (Fa♯ Si Mi La Re Sol Do)", listOf(18, 23, 28, 33, 38, 43, 48)),
         ),
     )
 

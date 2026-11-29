@@ -71,7 +71,7 @@ class ScreensTest {
     }
 
     @Test fun library() {
-        rule.setContent { BassTheme { LibraryScreen(listOf(demo.copy(modified = 1_764_000_000_000)), true, {}, {}, {}, {}, {}, {}, {}) } }
+        rule.setContent { BassTheme { LibraryScreen(listOf(demo.copy(modified = 1_764_000_000_000), demo.copy(id = "e", title = "Cerco", folder = "Band")), true, {}, {}, { _, _ -> }, {}, {}, {}, {}, folders = setOf("Lezioni")) } }
         shot("06-libreria")
     }
 

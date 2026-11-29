@@ -57,6 +57,42 @@ class Player(private val context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    /**
+     * La linea col sintetizzatore MIDI di Android (basso vero o pianoforte). Se il telefono non lo
+     * sa suonare, si ripiega sul basso sintetico interno: la riproduzione non resta muta.
+     */
+    fun play(song: Song, fromIndex: Int, voice: app.bassstudio.core.Voice, speed: Double, loop: Boolean, click: Boolean,
+             onEvent: (Int) -> Unit, onEnd: () -> Unit) {
+        if (voice == app.bassstudio.core.Voice.SYNTH) return playSynth(song, fromIndex, speed, loop, click, onEvent, onEnd)
+        stop()
+        val part = song.copy(events = song.events.drop(fromIndex))
+        if (part.events.isEmpty()) { onEnd(); return }
+        val ok = runCatching {
+            val r = app.bassstudio.core.MidiWriter.write(part, voice, speed, click, countIn = fromIndex == 0 && click)
+            val f = java.io.File(context.cacheDir, "linea.mid").apply { writeBytes(r.bytes) }
+            val mp = MediaPlayer()
+            mp.setDataSource(f.absolutePath)
+            mp.prepare()
+            mp.isLooping = loop
+            mp.setOnCompletionListener { if (!loop) { stop(); onEnd() } }
+            media = mp
+            mp.start()
+            poll = scope.launch {
+                var last = -2
+                while (isActive) {
+                    val p = media ?: break
+                    val sec = runCatching { p.currentPosition / 1000.0 }.getOrDefault(0.0)
+                    val tick = (sec / r.secondsPerTick).toInt() - r.countInTicks
+                    val idx = if (tick < 0) -1 else part.eventAtTick(tick)
+                    val ev = if (idx >= 0) idx + fromIndex else -1
+                    if (ev != last) { last = ev; onEvent(ev) }
+                    delay(25)
+                }
+            }
+        }.isSuccess
+        if (!ok) { stop(); playSynth(song, fromIndex, speed, loop, click, onEvent, onEnd) }
+    }
+
     /** L'audio di partenza, alla velocità scelta (l'intonazione resta quella). */
     fun playOriginal(song: Song, speed: Float, startSec: Double, onEvent: (Int) -> Unit, onEnd: () -> Unit) {
         stop()

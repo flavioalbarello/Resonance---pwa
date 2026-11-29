@@ -60,6 +60,11 @@ fun BassTheme(content: @Composable () -> Unit) {
 object Prefs {
     fun italian(ctx: Context) = ctx.getSharedPreferences("p", 0).getBoolean("italian", true)
     fun setItalian(ctx: Context, v: Boolean) = ctx.getSharedPreferences("p", 0).edit().putBoolean("italian", v).apply()
+    fun voice(ctx: Context) = runCatching { app.bassstudio.core.Voice.valueOf(ctx.getSharedPreferences("p", 0).getString("voice", "FINGER")!!) }
+        .getOrDefault(app.bassstudio.core.Voice.FINGER)
+    fun setVoice(ctx: Context, v: app.bassstudio.core.Voice) = ctx.getSharedPreferences("p", 0).edit().putString("voice", v.name).apply()
+    fun folders(ctx: Context): Set<String> = ctx.getSharedPreferences("p", 0).getStringSet("folders", emptySet())!!.toSet()
+    fun setFolders(ctx: Context, v: Set<String>) = ctx.getSharedPreferences("p", 0).edit().putStringSet("folders", v).apply()
 }
 
 /** Scelta di corde e accordatura: i preset, più ogni corda alzabile o abbassabile di un semitono. */

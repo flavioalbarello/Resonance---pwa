@@ -60,6 +60,9 @@ import app.bassstudio.core.Pitch
 import app.bassstudio.core.Song
 import app.bassstudio.core.Speller
 import app.bassstudio.core.Tunings
+import app.bassstudio.core.Voice
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +77,8 @@ fun EditorScreen(initial: Song, italian: Boolean, onSave: (Song) -> Unit, onBack
     var loop by remember { mutableStateOf(false) }
     var click by remember { mutableStateOf(false) }
     var zoom by remember { mutableFloatStateOf(1f) }
+    var voice by remember { mutableStateOf(Prefs.voice(ctx)) }
+    var panelOpen by remember { mutableStateOf(true) }
     var menu by remember { mutableStateOf(false) }
     var propsDialog by remember { mutableStateOf(false) }
     var tuningDialog by remember { mutableStateOf(false) }
@@ -86,12 +91,12 @@ fun EditorScreen(initial: Song, italian: Boolean, onSave: (Song) -> Unit, onBack
     fun stopAll() { player.stop(); isPlaying = false; st.playing = -1 }
     fun playSynth() {
         val from = if (st.selected < st.song.events.size) st.selected else 0
-        isPlaying = true
-        player.playSynth(st.song, from, speed.toDouble(), loop, click, onEvent = { st.playing = it }, onEnd = { isPlaying = false; st.playing = -1 })
+        isPlaying = true; panelOpen = false
+        player.play(st.song, from, voice, speed.toDouble(), loop, click, onEvent = { st.playing = it }, onEnd = { isPlaying = false; st.playing = -1 })
     }
     fun playOriginal() {
         val from = if (st.selected < st.song.events.size) st.selected else 0
-        isPlaying = true
+        isPlaying = true; panelOpen = false
         player.playOriginal(st.song, speed, player.startSecOf(st.song, from), onEvent = { st.playing = it }, onEnd = { isPlaying = false; st.playing = -1 })
     }
 
@@ -153,10 +158,13 @@ fun EditorScreen(initial: Song, italian: Boolean, onSave: (Song) -> Unit, onBack
             }
             Surface(tonalElevation = 3.dp) {
                 Column(Modifier.navigationBarsPadding().padding(horizontal = 6.dp, vertical = 4.dp)) {
-                    Transport(isPlaying, speed, loop, click, st.song.source.isNotEmpty(),
+                    Transport(isPlaying, speed, loop, click, st.song.source.isNotEmpty(), voice, panelOpen,
                         onPlay = { if (isPlaying) stopAll() else playSynth() },
                         onOriginal = { if (isPlaying) stopAll() else playOriginal() },
-                        onSpeed = { speed = it }, onLoop = { loop = !loop }, onClick = { click = !click })
+                        onSpeed = { speed = it }, onLoop = { loop = !loop }, onClick = { click = !click },
+                        onVoice = { voice = it; Prefs.setVoice(ctx, it); stopAll() },
+                        onPanel = { panelOpen = !panelOpen })
+                    if (panelOpen) {
                     InfoLine(st, italian)
                     DurationRow(st)
                     if (st.viewMode == ViewMode.BOTH) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -164,6 +172,7 @@ fun EditorScreen(initial: Song, italian: Boolean, onSave: (Song) -> Unit, onBack
                         FilterChip(st.keypad == KeypadMode.NOTES, { st.keypad = KeypadMode.NOTES }, { Text("Note") })
                     }
                     if (st.keypad == KeypadMode.FRETS) FretPad(st, italian) else NotePad(st, italian)
+                    }
                 }
             }
         }
@@ -199,9 +208,13 @@ fun EditorScreen(initial: Song, italian: Boolean, onSave: (Song) -> Unit, onBack
 }
 
 @Composable
-private fun Transport(playing: Boolean, speed: Float, loop: Boolean, click: Boolean, hasOriginal: Boolean,
-                      onPlay: () -> Unit, onOriginal: () -> Unit, onSpeed: (Float) -> Unit, onLoop: () -> Unit, onClick: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun Transport(playing: Boolean, speed: Float, loop: Boolean, click: Boolean, hasOriginal: Boolean, voice: Voice, panelOpen: Boolean,
+                      onPlay: () -> Unit, onOriginal: () -> Unit, onSpeed: (Float) -> Unit, onLoop: () -> Unit, onClick: () -> Unit,
+                      onVoice: (Voice) -> Unit, onPanel: () -> Unit) {
+    var voiceMenu by remember { mutableStateOf(false) }
+    // scorre in orizzontale: sui telefoni stretti nessun pulsante esce dallo schermo
+    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedButton(onClick = onPanel, contentPadding = PaddingValues(horizontal = 10.dp)) { Text(if (panelOpen) "▾ Chiudi" else "✎ Scrivi") }
         FilledTonalButton(onClick = onPlay, contentPadding = PaddingValues(horizontal = 12.dp)) { Text(if (playing) "■ Stop" else "▶ Suona") }
         if (hasOriginal) OutlinedButton(onClick = onOriginal, contentPadding = PaddingValues(horizontal = 10.dp)) { Text("Originale") }
         TextButton(onClick = { onSpeed((speed - 0.1f).coerceAtLeast(0.3f)) }, contentPadding = PaddingValues(4.dp)) { Text("−") }
@@ -209,6 +222,12 @@ private fun Transport(playing: Boolean, speed: Float, loop: Boolean, click: Bool
         TextButton(onClick = { onSpeed((speed + 0.1f).coerceAtMost(1.5f)) }, contentPadding = PaddingValues(4.dp)) { Text("+") }
         FilterChip(loop, onLoop, { Text("↻") })
         FilterChip(click, onClick, { Text("Click") })
+        Box {
+            FilterChip(false, { voiceMenu = true }, { Text("♪ " + voice.label.substringBefore(" (")) })
+            DropdownMenu(expanded = voiceMenu, onDismissRequest = { voiceMenu = false }) {
+                Voice.entries.forEach { v -> DropdownMenuItem(text = { Text((if (v == voice) "✓ " else "") + v.label) }, onClick = { voiceMenu = false; onVoice(v) }) }
+            }
+        }
     }
 }
 

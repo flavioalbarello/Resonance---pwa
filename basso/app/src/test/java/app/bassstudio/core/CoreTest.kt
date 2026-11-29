@@ -118,6 +118,19 @@ class CoreTest {
         assertTrue("bpm ${r.bpm}", abs(r.bpm - 120) < 3 || abs(r.bpm - 60) < 2 || abs(r.bpm - 240) < 4)
     }
 
+    @Test fun midiFileIsValid() {
+        val s = Fretting.assign(Song("x", "x", std4, bpm = 120, events = listOf(Event(4, Note(28)), Event(4, null), Event(8, Note(33)))))
+        val r = MidiWriter.write(s, Voice.FINGER, speed = 0.5, click = true, countIn = true)
+        val b = r.bytes
+        assertEquals("MThd", String(b, 0, 4))
+        assertEquals("MTrk", String(b, 14, 4))
+        val len = ((b[18].toInt() and 0xFF) shl 24) or ((b[19].toInt() and 0xFF) shl 16) or ((b[20].toInt() and 0xFF) shl 8) or (b[21].toInt() and 0xFF)
+        assertEquals(b.size - 22, len)
+        assertTrue(b.toList().windowed(2).any { it[0] == 0xC0.toByte() && it[1] == 33.toByte() }) // basso elettrico (dita)
+        assertEquals(16, r.countInTicks)
+        assertEquals(60.0 / 60 / 4, r.secondsPerTick, 1e-9) // 120 BPM a metà velocità
+    }
+
     @Test fun fftRoundTrip() {
         val re = DoubleArray(16) { it.toDouble() }; val im = DoubleArray(16)
         Fft.transform(re, im, false); Fft.transform(re, im, true)

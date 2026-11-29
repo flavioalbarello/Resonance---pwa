@@ -32,6 +32,8 @@ data class Song(
     val source: String = "",
     val sourceOffset: Double = 0.0,
     val sourceBpm: Double = 0.0,
+    /** Cartella (progetto) in cui sta il brano; vuoto = fuori dalle cartelle. */
+    val folder: String = "",
 ) {
     val measureTicks: Int get() = beats * 16 / beatUnit
     val totalTicks: Int get() = events.sumOf { it.dur }
