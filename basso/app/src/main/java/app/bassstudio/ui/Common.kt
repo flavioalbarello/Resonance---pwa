@@ -1,5 +1,6 @@
 package app.bassstudio.ui
 
+import kotlinx.serialization.builtins.serializer
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -120,6 +121,12 @@ object Prefs {
     fun voice(ctx: Context) = runCatching { app.bassstudio.core.Voice.valueOf(ctx.getSharedPreferences("p", 0).getString("voice", "FINGER")!!) }
         .getOrDefault(app.bassstudio.core.Voice.FINGER)
     fun setVoice(ctx: Context, v: app.bassstudio.core.Voice) = ctx.getSharedPreferences("p", 0).edit().putString("voice", v.name).apply()
+    private val tombSer = kotlinx.serialization.builtins.MapSerializer(String.serializer(), Long.serializer())
+    /** Lapidi: cosa è stato cancellato e quando, perché la sincronizzazione non lo faccia risorgere. */
+    fun tombs(ctx: Context, key: String): Map<String, Long> = runCatching {
+        kotlinx.serialization.json.Json.decodeFromString(tombSer, ctx.getSharedPreferences("p", 0).getString(key, "{}")!!) }.getOrDefault(emptyMap())
+    fun setTombs(ctx: Context, key: String, m: Map<String, Long>) =
+        ctx.getSharedPreferences("p", 0).edit().putString(key, kotlinx.serialization.json.Json.encodeToString(tombSer, m)).apply()
     fun folders(ctx: Context): Set<String> = ctx.getSharedPreferences("p", 0).getStringSet("folders", emptySet())!!.toSet()
     fun setFolders(ctx: Context, v: Set<String>) = ctx.getSharedPreferences("p", 0).edit().putStringSet("folders", v).apply()
 }

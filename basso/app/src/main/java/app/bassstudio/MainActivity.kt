@@ -14,6 +14,9 @@ import androidx.compose.runtime.setValue
 import app.bassstudio.core.Song
 import app.bassstudio.data.Backup
 import app.bassstudio.data.SongStore
+import app.bassstudio.data.WifiSync
+import app.bassstudio.core.SyncState
+import app.bassstudio.ui.SyncDialog
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
@@ -66,6 +69,30 @@ class MainActivity : ComponentActivity() {
         } }
     }
 
+    private var reload by mutableStateOf(0)
+
+    fun syncState() = SyncState(
+        songs = store.list(), progress = PracticeStore.load(this), folders = Prefs.folders(this),
+        deletedSongs = Prefs.tombs(this, "deletedSongs"), deletedFolders = Prefs.tombs(this, "deletedFolders"),
+        audio = java.io.File(filesDir, "audio").list()?.filter { !it.endsWith(".part") }?.toSet() ?: emptySet(),
+    )
+
+    /** Lo stato unito diventa lo stato di questo dispositivo. */
+    @Synchronized fun applySync(m: SyncState) {
+        val audioDir = java.io.File(filesDir, "audio")
+        val local = store.list().associateBy { it.id }
+        m.songs.forEach { s ->
+            val fixed = if (s.source.startsWith("file:")) s.copy(source = Uri.fromFile(java.io.File(audioDir, s.source.substringAfterLast('/'))).toString()) else s
+            if (local[s.id] != fixed) store.saveKeepingTime(fixed)
+        }
+        local.keys.filter { id -> m.songs.none { it.id == id } }.forEach(store::delete)
+        PracticeStore.save(this, m.progress)
+        Prefs.setFolders(this, m.folders)
+        Prefs.setTombs(this, "deletedSongs", m.deletedSongs)
+        Prefs.setTombs(this, "deletedFolders", m.deletedFolders)
+        runOnUiThread { reload++ }
+    }
+
     override fun onStop() { super.onStop(); pendingSave?.let { runBlocking { it.join() } }; autoBackup() }
 
     /** Ripristino: i brani dell'archivio si aggiungono (o aggiornano) a quelli presenti, i progressi si uniscono. */
@@ -101,6 +128,11 @@ class MainActivity : ComponentActivity() {
                 var exTuning by remember { mutableStateOf(PracticeStore.tuning(this)) }
                 var folders by remember { mutableStateOf(Prefs.folders(this)) }
                 var folder by remember { mutableStateOf("") }
+                var syncOpen by remember { mutableStateOf(false) }
+                androidx.compose.runtime.LaunchedEffect(reload) {
+                    if (reload > 0) { songs = store.list(); progress = PracticeStore.load(this@MainActivity); folders = Prefs.folders(this@MainActivity) }
+                }
+                if (syncOpen) SyncDialog(onStart = { log -> WifiSync(this, ::syncState, ::applySync, log) }, onClose = { syncOpen = false; autoBackup() })
                 shared?.let { u -> shared = null; screen = Screen.Transcribe(u) }
                 var notice by remember { mutableStateOf<String?>(null) }
                 val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { u ->
@@ -129,11 +161,19 @@ class MainActivity : ComponentActivity() {
                         },
                         onImported = { song -> val saved = store.save(song); songs = store.list(); screen = Screen.Editor(saved) },
                         onTranscribe = { screen = Screen.Transcribe(null) },
-                        onDelete = { store.delete(it.id); songs = store.list() },
+                        onDelete = {
+                            store.delete(it.id); songs = store.list()
+                            Prefs.setTombs(this, "deletedSongs", Prefs.tombs(this, "deletedSongs") + (it.id to System.currentTimeMillis()))
+                        },
                         onDuplicate = { store.duplicate(it); songs = store.list() },
                         folders = folders,
                         onMove = { song, f -> store.save(song.copy(folder = f)); songs = store.list() },
-                        onFolders = { folders = it; Prefs.setFolders(this, it) },
+                        onFolders = { new ->
+                            val gone = folders - new
+                            if (gone.isNotEmpty()) Prefs.setTombs(this, "deletedFolders", Prefs.tombs(this, "deletedFolders") + gone.associateWith { System.currentTimeMillis() })
+                            folders = new; Prefs.setFolders(this, new)
+                        },
+                        onSync = { syncOpen = true },
                         folder = folder, onFolder = { folder = it },
                         onExport = { exportLauncher.launch(Backup.NAME) },
                         onImport = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },

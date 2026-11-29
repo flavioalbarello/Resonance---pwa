@@ -13,6 +13,9 @@ strumenti**: vedi «Verso Resonance» in fondo. Fino ad allora non condivide cod
 | Studio | riascolto sintetico (Karplus-Strong), originale rallentato in sincrono, ripetizione continua, metronomo |
 | Esercizi | 24, in tre aree (tecnica, armonia classica, modale), su 4 livelli; generati sull'accordatura e nella tonalità scelte; guida con BPM progressivi e circolo delle quinte |
 | Scambio | importa tab di testo; esporta tab di testo e MusicXML (con corda/tasto) |
+| Memoria | archivio zip (brani + audio + cartelle + progressi + preferenze): copia automatica in `Documenti/BassStudio`, ripristino da file |
+| Più dispositivi | sincronizzazione via Wi-Fi fra telefono e tablet, senza cloud (scelta del Ghost, 29/11/2026) |
+| Suono | General MIDI del telefono: basso dita/plettro, fretless, contrabbasso, piano; sintetizzatore interno come riserva |
 
 ## Mappa
 | File | Ruolo |
@@ -26,6 +29,11 @@ strumenti**: vedi «Verso Resonance» in fondo. Fino ad allora non condivide cod
 | `core/Exercises.kt` | ricette degli esercizi + `Coach` (cosa fare oggi) |
 | `core/Exchange.kt` | tab di testo, MusicXML |
 | `core/Synth.kt` | basso sintetico + metronomo |
+| `core/Midi.kt` | brano → file MIDI (tempo già moltiplicato per la velocità di studio) |
+| `core/Sync.kt` | unione simmetrica di due stati: vince la modifica più recente, le cancellazioni sono lapidi datate |
+| `data/SyncProtocol.kt` | lo scambio su socket (stato, poi audio mancante); senza Android, provato sulla JVM |
+| `data/WifiSync.kt` | NSD (mDNS) + server locale; ascolta solo a finestra aperta e solo dalla rete locale |
+| `data/Backup.kt` | archivio zip e copia automatica in Documenti |
 | `audio/` | decodifica (MediaCodec), riproduzione (AudioTrack, MediaPlayer) |
 | `ui/` | Compose: libreria, editor, trascrizione, esercizi |
 
@@ -43,13 +51,23 @@ strumenti**: vedi «Verso Resonance» in fondo. Fino ad allora non condivide cod
 - Tab di testo: andata e ritorno senza perdite; una tab «da sito» letta giusta.
 - L'editor scrive davvero dal tastierino (prova sull'interfaccia).
 
+## Regole che non si toccano
+- **La memoria sopravvive alle versioni.** Campi nuovi di `Song` solo con valore predefinito; JSON letto con
+  `ignoreUnknownKeys`. La prova `oldSongFilesStillLoad` lo controlla. Mai cambiare `applicationId` né la chiave.
+- **Una cancellazione lascia una lapide** (`deletedSongs`, `deletedFolders` nelle preferenze): senza, la
+  sincronizzazione fa risorgere ciò che il Ghost ha tolto.
+
 ## Carenze note
 - Una nota per volta: niente accordi né doppie corde. Niente terzine (griglia = sedicesimo).
 - Trascrizione verificata su audio sintetico, **non ancora su un basso vero** separato da Moises.
 - Niente import Guitar Pro. Niente tecniche (slap, ghost note, hammer-on) nella notazione.
 - Le schermate sono provate in Robolectric; la prova sul telefono del Ghost manca.
-- Le versioni 0.1 e 0.2 sono state firmate con una chiave di debug temporanea: chi le ha installate deve
-  disinstallare una volta prima di installare la prima versione della CI.
+- 0.1, 0.2 e 0.3 «ponte» firmate con una chiave di debug temporanea; dalla 0.3 della CI la chiave è quella di
+  Resonance (impronta `efb77699…a444a36`). Il passaggio si fa una volta: archivio → disinstalla → installa → ripristina.
+- Sincronizzazione: gli orologi dei due dispositivi decidono quale modifica è «più recente»; se uno è molto
+  indietro, vince la versione sbagliata. Nessun codice di abbinamento: chiunque sulla stessa rete, a finestra
+  aperta, potrebbe sincronizzarsi (rischio basso, dati solo musicali).
+- Il suono MIDI dipende dal sintetizzatore del telefono: non ascoltato da qui.
 
 ## Verso Resonance (direzione dichiarata dal Ghost, 29/11/2026; non ancora decisa nei dettagli)
 *«in futuro… vorrei che questo progetto dello studio del basso fosse assorbito/implementato come base per lo

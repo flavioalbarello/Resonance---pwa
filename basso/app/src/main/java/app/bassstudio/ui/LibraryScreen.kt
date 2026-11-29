@@ -62,6 +62,7 @@ fun LibraryScreen(
     folder: String = "",
     onFolder: (String) -> Unit = {},
     onExport: () -> Unit = {},
+    onSync: () -> Unit = {},
     onImport: () -> Unit = {},
     lastBackup: Long = 0,
 ) {
@@ -85,6 +86,7 @@ fun LibraryScreen(
                 DropdownMenu(expanded = mainMenu, onDismissRequest = { mainMenu = false }) {
                     DropdownMenuItem(text = { Text("Nomi delle note: " + if (italian) "Do Re Mi → passa a C D E" else "C D E → passa a Do Re Mi") },
                         onClick = { mainMenu = false; onItalian(!italian) })
+                    DropdownMenuItem(text = { Text("Sincronizza via Wi-Fi con un altro dispositivo") }, onClick = { mainMenu = false; onSync() })
                     DropdownMenuItem(text = { Text("Salva archivio (brani, audio, progressi)…") }, onClick = { mainMenu = false; onExport() })
                     DropdownMenuItem(text = { Text("Ripristina da archivio…") }, onClick = { mainMenu = false; onImport() })
                     DropdownMenuItem(enabled = false, onClick = {}, text = {
