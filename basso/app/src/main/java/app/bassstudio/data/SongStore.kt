@@ -30,6 +30,11 @@ class SongStore(context: Context) {
         return stamped
     }
 
+    /** Per il ripristino: stessa identità e stessa data, nessun timbro nuovo. */
+    fun saveKeepingTime(song: Song) {
+        File(dir, "${song.id}.json").writeText(json.encodeToString(Song.serializer(), song))
+    }
+
     fun delete(id: String) { File(dir, "$id.json").delete() }
 
     fun duplicate(song: Song): Song = save(song.copy(id = "", title = song.title + " (copia)"))

@@ -12,7 +12,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import app.bassstudio.core.Song
+import app.bassstudio.data.Backup
 import app.bassstudio.data.SongStore
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import app.bassstudio.core.Coach
 import app.bassstudio.core.Exercises
 import app.bassstudio.ui.BassTheme
@@ -44,11 +50,47 @@ class MainActivity : ComponentActivity() {
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pendingSave: Job? = null
     private var shared by mutableStateOf<Uri?>(null)
+    private lateinit var store: SongStore
+
+    /** Le preferenze che fanno parte della «memoria» e viaggiano con l'archivio. */
+    private fun prefsSnapshot(): Map<String, String> = getSharedPreferences("p", 0).all
+        .filterKeys { it in setOf("italian", "voice", "exTuning") }.mapValues { it.value.toString() }
+
+    private fun writeArchive(out: java.io.OutputStream) =
+        Backup.write(this, out, store.list(), PracticeStore.load(this), Prefs.folders(this), prefsSnapshot())
+
+    /** Copia automatica in Documenti/BassStudio: all'uscita da un brano e quando l'app va in secondo piano. */
+    private fun autoBackup() {
+        io.launch { runCatching { Backup.autoSave(this@MainActivity, ::writeArchive) }.getOrNull()?.let {
+            getSharedPreferences("p", 0).edit().putLong("lastBackup", System.currentTimeMillis()).apply()
+        } }
+    }
+
+    override fun onStop() { super.onStop(); pendingSave?.let { runBlocking { it.join() } }; autoBackup() }
+
+    /** Ripristino: i brani dell'archivio si aggiungono (o aggiornano) a quelli presenti, i progressi si uniscono. */
+    private fun restore(uri: Uri): String {
+        val m = contentResolver.openInputStream(uri)!!.use { Backup.read(this, it) }
+        m.songs.forEach { store.saveKeepingTime(it) }
+        val cur = PracticeStore.load(this)
+        val merged = (cur.keys + m.progress.keys).associateWith { k ->
+            val a = cur[k]; val b = m.progress[k]
+            if (a == null) b!! else if (b == null) a else a.copy(best = maxOf(a.best, b.best), sessions = maxOf(a.sessions, b.sessions), lastDay = maxOf(a.lastDay, b.lastDay))
+        }
+        PracticeStore.save(this, merged)
+        Prefs.setFolders(this, Prefs.folders(this) + m.folders)
+        getSharedPreferences("p", 0).edit().apply {
+            m.prefs["italian"]?.let { putBoolean("italian", it.toBoolean()) }
+            m.prefs["voice"]?.let { putString("voice", it) }
+            m.prefs["exTuning"]?.let { putString("exTuning", it) }
+        }.apply()
+        return "Ripristinati ${m.songs.size} brani e ${m.progress.size} esercizi"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val store = SongStore(this)
+        store = SongStore(this)
         shared = sharedAudio(intent)
         setContent {
             BassTheme {
@@ -60,6 +102,20 @@ class MainActivity : ComponentActivity() {
                 var folders by remember { mutableStateOf(Prefs.folders(this)) }
                 var folder by remember { mutableStateOf("") }
                 shared?.let { u -> shared = null; screen = Screen.Transcribe(u) }
+                var notice by remember { mutableStateOf<String?>(null) }
+                val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { u ->
+                    if (u != null) notice = runCatching { contentResolver.openOutputStream(u)!!.use(::writeArchive); "Archivio salvato" }
+                        .getOrElse { "Salvataggio non riuscito: ${it.message}" }
+                }
+                val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
+                    if (u != null) {
+                        notice = runCatching { restore(u) }.getOrElse { "Ripristino non riuscito: ${it.message}" }
+                        songs = store.list(); progress = PracticeStore.load(this); folders = Prefs.folders(this)
+                        italian = Prefs.italian(this); exTuning = PracticeStore.tuning(this)
+                    }
+                }
+                notice?.let { n -> AlertDialog(onDismissRequest = { notice = null }, text = { Text(n) },
+                    confirmButton = { TextButton(onClick = { notice = null }) { Text("OK") } }) }
                 when (val s = screen) {
                     Screen.Library, Screen.Exercises -> HomeTabs(screen == Screen.Exercises, { screen = if (it) Screen.Exercises else Screen.Library }, {
                         ExercisesScreen(progress, exTuning, italian, onTuning = { exTuning = it; PracticeStore.setTuning(this, it) },
@@ -79,6 +135,9 @@ class MainActivity : ComponentActivity() {
                         onMove = { song, f -> store.save(song.copy(folder = f)); songs = store.list() },
                         onFolders = { folders = it; Prefs.setFolders(this, it) },
                         folder = folder, onFolder = { folder = it },
+                        onExport = { exportLauncher.launch(Backup.NAME) },
+                        onImport = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                        lastBackup = getSharedPreferences("p", 0).getLong("lastBackup", 0),
                     ) }
                     is Screen.Practice -> {
                         val def = Exercises.byId(s.id)
@@ -99,6 +158,7 @@ class MainActivity : ComponentActivity() {
                         onBack = {
                             pendingSave?.let { runBlocking { it.join() } }
                             songs = store.list(); screen = Screen.Library
+                            autoBackup()
                         })
                     is Screen.Transcribe -> TranscribeScreen(s.uri, italian,
                         onDone = { song -> val saved = store.save(song.copy(folder = folder)); songs = store.list(); screen = Screen.Editor(saved) },

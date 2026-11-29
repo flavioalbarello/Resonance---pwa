@@ -131,6 +131,14 @@ class CoreTest {
         assertEquals(60.0 / 60 / 4, r.secondsPerTick, 1e-9) // 120 BPM a metà velocità
     }
 
+    /** La memoria sopravvive agli aggiornamenti: un brano salvato dalla 0.1 (senza campi nuovi) si apre ancora. */
+    @Test fun oldSongFilesStillLoad() {
+        val v01 = """{"id":"a","title":"Vecchio","tuning":[28,33,38,43],"bpm":90,"events":[{"dur":4,"note":{"midi":28,"string":0,"fret":0}}],"modified":1}"""
+        val s = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(Song.serializer(), v01)
+        assertEquals("", s.folder)
+        assertEquals(28, s.events[0].note!!.midi)
+    }
+
     @Test fun fftRoundTrip() {
         val re = DoubleArray(16) { it.toDouble() }; val im = DoubleArray(16)
         Fft.transform(re, im, false); Fft.transform(re, im, true)

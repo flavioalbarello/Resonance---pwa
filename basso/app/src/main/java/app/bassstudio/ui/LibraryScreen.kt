@@ -61,7 +61,11 @@ fun LibraryScreen(
     onFolders: (Set<String>) -> Unit = {},
     folder: String = "",
     onFolder: (String) -> Unit = {},
+    onExport: () -> Unit = {},
+    onImport: () -> Unit = {},
+    lastBackup: Long = 0,
 ) {
+    var mainMenu by remember { mutableStateOf(false) }
     var newDialog by remember { mutableStateOf(false) }
     var folderDialog by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf<Song?>(null) }
@@ -76,15 +80,27 @@ fun LibraryScreen(
             navigationIcon = { if (folder.isNotEmpty()) TextButton(onClick = { onFolder("") }) { Text("←", fontSize = 22.sp) } },
             actions = {
             if (folder.isNotEmpty()) TextButton(onClick = { deleteFolder = folder }) { Text("Elimina cartella") }
-            Text(if (italian) "Do Re Mi" else "C D E", style = MaterialTheme.typography.labelMedium)
-            Switch(checked = italian, onCheckedChange = onItalian, modifier = Modifier.padding(horizontal = 8.dp))
+            Box {
+                TextButton(onClick = { mainMenu = true }) { Text("⋮", fontSize = 20.sp) }
+                DropdownMenu(expanded = mainMenu, onDismissRequest = { mainMenu = false }) {
+                    DropdownMenuItem(text = { Text("Nomi delle note: " + if (italian) "Do Re Mi → passa a C D E" else "C D E → passa a Do Re Mi") },
+                        onClick = { mainMenu = false; onItalian(!italian) })
+                    DropdownMenuItem(text = { Text("Salva archivio (brani, audio, progressi)…") }, onClick = { mainMenu = false; onExport() })
+                    DropdownMenuItem(text = { Text("Ripristina da archivio…") }, onClick = { mainMenu = false; onImport() })
+                    DropdownMenuItem(enabled = false, onClick = {}, text = {
+                        Text(if (lastBackup > 0) "Copia automatica: Documenti/BassStudio\n" +
+                            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(lastBackup))
+                            else "Copia automatica in Documenti/BassStudio: non ancora fatta", style = MaterialTheme.typography.bodySmall)
+                    })
+                }
+            }
         })
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = { newDialog = true }, modifier = Modifier.weight(1f)) { Text("+ Nuovo") }
-                FilledTonalButton(onClick = onTranscribe, modifier = Modifier.weight(1f)) { Text("Da audio") }
-                FilledTonalButton(onClick = { pasteDialog = true }, modifier = Modifier.weight(1f)) { Text("Incolla tab") }
+                Button(shape = Sq, onClick = { newDialog = true }, modifier = Modifier.weight(1f)) { Text("+ Nuovo") }
+                FilledTonalButton(shape = Sq, onClick = onTranscribe, modifier = Modifier.weight(1f)) { Text("Da audio") }
+                FilledTonalButton(shape = Sq, onClick = { pasteDialog = true }, modifier = Modifier.weight(1f)) { Text("Incolla tab") }
             }
             Spacer(Modifier.height(8.dp))
             if (folder.isEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -104,7 +120,7 @@ fun LibraryScreen(
             } else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(shown, key = { it.id }) { s ->
                     var menu by remember { mutableStateOf(false) }
-                    Card(Modifier.fillMaxWidth().clickable { onOpen(s) }) {
+                    Panel(Modifier.fillMaxWidth().clickable { onOpen(s) }) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(s.title, style = MaterialTheme.typography.titleMedium)

@@ -140,7 +140,7 @@ fun EditorScreen(initial: Song, italian: Boolean, onSave: (Song) -> Unit, onBack
                         SegmentedButton(selected = st.viewMode == m, onClick = {
                             st.viewMode = m
                             st.keypad = when (m) { ViewMode.TAB -> KeypadMode.FRETS; ViewMode.STAFF -> KeypadMode.NOTES; else -> st.keypad }
-                        }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(l, fontSize = 13.sp) }
+                        }, shape = SegmentedButtonDefaults.itemShape(i, 3, Sq)) { Text(l, fontSize = 13.sp) }
                     }
                 }
                 TextButton(onClick = { zoom = (zoom - 0.15f).coerceAtLeast(0.6f) }) { Text("A−") }
@@ -156,7 +156,7 @@ fun EditorScreen(initial: Song, italian: Boolean, onSave: (Song) -> Unit, onBack
                     else -> st.select(h.eventIndex)
                 }
             }
-            Surface(tonalElevation = 3.dp) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer, border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Column(Modifier.navigationBarsPadding().padding(horizontal = 6.dp, vertical = 4.dp)) {
                     Transport(isPlaying, speed, loop, click, st.song.source.isNotEmpty(), voice, panelOpen,
                         onPlay = { if (isPlaying) stopAll() else playSynth() },
@@ -214,9 +214,9 @@ private fun Transport(playing: Boolean, speed: Float, loop: Boolean, click: Bool
     var voiceMenu by remember { mutableStateOf(false) }
     // scorre in orizzontale: sui telefoni stretti nessun pulsante esce dallo schermo
     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedButton(onClick = onPanel, contentPadding = PaddingValues(horizontal = 10.dp)) { Text(if (panelOpen) "▾ Chiudi" else "✎ Scrivi") }
-        FilledTonalButton(onClick = onPlay, contentPadding = PaddingValues(horizontal = 12.dp)) { Text(if (playing) "■ Stop" else "▶ Suona") }
-        if (hasOriginal) OutlinedButton(onClick = onOriginal, contentPadding = PaddingValues(horizontal = 10.dp)) { Text("Originale") }
+        OutlinedButton(shape = Sq, onClick = onPanel, contentPadding = PaddingValues(horizontal = 10.dp)) { Text(if (panelOpen) "▾ Chiudi" else "✎ Scrivi") }
+        FilledTonalButton(shape = Sq, onClick = onPlay, contentPadding = PaddingValues(horizontal = 12.dp)) { Text(if (playing) "■ Stop" else "▶ Suona") }
+        if (hasOriginal) OutlinedButton(shape = Sq, onClick = onOriginal, contentPadding = PaddingValues(horizontal = 10.dp)) { Text("Originale") }
         TextButton(onClick = { onSpeed((speed - 0.1f).coerceAtLeast(0.3f)) }, contentPadding = PaddingValues(4.dp)) { Text("−") }
         Text("${(speed * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
         TextButton(onClick = { onSpeed((speed + 0.1f).coerceAtMost(1.5f)) }, contentPadding = PaddingValues(4.dp)) { Text("+") }
@@ -254,8 +254,8 @@ private fun RowScope.Key(label: String, onClick: () -> Unit, selected: Boolean =
         if (music) MusicGlyph(label, Modifier.fillMaxSize(), 5f, dy)
         else Text(label, fontSize = 16.sp, maxLines = 1)
     }
-    if (selected) FilledTonalButton(onClick = onClick, modifier = mod, contentPadding = PaddingValues(0.dp), enabled = enabled) { content() }
-    else OutlinedButton(onClick = onClick, modifier = mod, contentPadding = PaddingValues(0.dp), enabled = enabled) { content() }
+    if (selected) FilledTonalButton(shape = Sq, onClick = onClick, modifier = mod, contentPadding = PaddingValues(0.dp), enabled = enabled) { content() }
+    else OutlinedButton(shape = Sq, onClick = onClick, modifier = mod, contentPadding = PaddingValues(0.dp), enabled = enabled) { content() }
 }
 
 @Composable
@@ -289,8 +289,8 @@ private fun FretPad(st: EditorState, italian: Boolean) {
                 val sel = st.selString == s
                 val label = Pitch.name(st.song.tuning[s], 0, italian, false)
                 val h = if (st.song.tuning.size > 5) 22.dp else 28.dp
-                if (sel) FilledTonalButton(onClick = { st.selString = s }, modifier = Modifier.fillMaxWidth().height(h), contentPadding = PaddingValues(0.dp)) { Text(label, fontSize = 12.sp) }
-                else OutlinedButton(onClick = { st.selString = s }, modifier = Modifier.fillMaxWidth().height(h), contentPadding = PaddingValues(0.dp)) { Text(label, fontSize = 12.sp) }
+                if (sel) FilledTonalButton(shape = Sq, onClick = { st.selString = s }, modifier = Modifier.fillMaxWidth().height(h), contentPadding = PaddingValues(0.dp)) { Text(label, fontSize = 12.sp) }
+                else OutlinedButton(shape = Sq, onClick = { st.selString = s }, modifier = Modifier.fillMaxWidth().height(h), contentPadding = PaddingValues(0.dp)) { Text(label, fontSize = 12.sp) }
             }
         }
         Column(Modifier.weight(1f)) {

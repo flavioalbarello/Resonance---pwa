@@ -88,7 +88,7 @@ fun ExercisesScreen(progress: Map<String, Progress>, tuning: List<Int>, italian:
         }
         items(today, key = { "oggi-" + it.id }) { d ->
             val p = Coach.progressOf(progress, d.id)
-            Card(Modifier.fillMaxWidth().clickable { onOpen(d) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+            Panel(Modifier.fillMaxWidth().clickable { onOpen(d) }, accent = true) {
                 Column(Modifier.padding(14.dp)) {
                     Text(d.area.label.uppercase() + " · livello ${d.level}", style = MaterialTheme.typography.labelSmall)
                     Text(d.title, style = MaterialTheme.typography.titleMedium)
@@ -110,7 +110,7 @@ fun ExercisesScreen(progress: Map<String, Progress>, tuning: List<Int>, italian:
             }
             items(Exercises.all.filter { it.area == a }.sortedBy { it.level }, key = { it.id }) { d ->
                 val p = Coach.progressOf(progress, d.id)
-                Card(Modifier.fillMaxWidth().clickable { onOpen(d) }) {
+                Panel(Modifier.fillMaxWidth().clickable { onOpen(d) }) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(d.title, style = MaterialTheme.typography.bodyLarge)
@@ -170,7 +170,7 @@ fun PracticeScreen(def: ExerciseDef, progress: Progress, tuning: List<Int>, ital
             actions = { TextButton(onClick = { showTheory = !showTheory }) { Text(if (showTheory) "Nascondi" else "Teoria") } })
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            if (showTheory) Surface(tonalElevation = 1.dp) {
+            if (showTheory) Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(def.theory, style = MaterialTheme.typography.bodyMedium)
                     Text("Attenzione a: " + def.focus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -192,25 +192,25 @@ fun PracticeScreen(def: ExerciseDef, progress: Progress, tuning: List<Int>, ital
                 }
             }
             ScoreView(song, Modifier.weight(1f).fillMaxWidth(), view, -1, -1, playIdx, 1f, italian) { }
-            Surface(tonalElevation = 3.dp) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer, border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Column(Modifier.navigationBarsPadding().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        FilledTonalButton(onClick = {
+                        FilledTonalButton(shape = Sq, onClick = {
                             if (playing) stop() else {
                                 playing = true
                                 player.play(song, 0, Prefs.voice(ctx), 1.0, loop, click, onEvent = { playIdx = it }, onEnd = { playing = false; playIdx = -1 })
                             }
                         }) { Text(if (playing) "■ Stop" else "▶ Suona") }
-                        OutlinedButton(onClick = { stop(); bpm = (bpm - 4).coerceAtLeast(30) }, contentPadding = PaddingValues(8.dp)) { Text("−4") }
+                        OutlinedButton(shape = Sq, onClick = { stop(); bpm = (bpm - 4).coerceAtLeast(30) }, contentPadding = PaddingValues(8.dp)) { Text("−4") }
                         Text("$bpm BPM", style = MaterialTheme.typography.titleMedium)
-                        OutlinedButton(onClick = { stop(); bpm = (bpm + 4).coerceAtMost(240) }, contentPadding = PaddingValues(8.dp)) { Text("+4") }
+                        OutlinedButton(shape = Sq, onClick = { stop(); bpm = (bpm + 4).coerceAtMost(240) }, contentPadding = PaddingValues(8.dp)) { Text("+4") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         FilterChip(loop, { loop = !loop; stop() }, { Text("↻ Ripeti") })
                         FilterChip(click, { click = !click; stop() }, { Text("Metronomo") })
                         TextButton(onClick = { stop(); onCopy(song) }) { Text("Copia nei brani") }
                     }
-                    Button(onClick = {
+                    Button(shape = Sq, onClick = {
                         stop(); onDone(bpm, param)
                         val next = minOf(def.goalBpm, bpm + 4)
                         scope.launch {

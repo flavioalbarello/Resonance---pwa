@@ -132,10 +132,10 @@ fun TranscribeScreen(sharedUri: Uri?, italian: Boolean, onDone: (Song) -> Unit, 
             Text("Serve la traccia del solo basso (es. separata con Moises). Una nota per volta: gli accordi non vengono riconosciuti.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { picker.launch(arrayOf("audio/*")) }, enabled = !busy) { Text(if (uri == null) "Scegli file audio" else "Cambia file") }
+                Button(shape = Sq, onClick = { picker.launch(arrayOf("audio/*")) }, enabled = !busy) { Text(if (uri == null) "Scegli file audio" else "Cambia file") }
                 if (uri != null) Text(fileName, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
             }
-            Card { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Panel { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TuningPicker(tuning, italian) { tuning = it }
                 Text("Battute", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -152,7 +152,7 @@ fun TranscribeScreen(sharedUri: Uri?, italian: Boolean, onDone: (Song) -> Unit, 
                 Text("Sensibilità: ${(sensitivity * 100).roundToInt()}% (più alta = prende anche le note deboli e ghost)", style = MaterialTheme.typography.labelMedium)
                 Slider(sensitivity, { sensitivity = it })
             } }
-            Button(onClick = ::run, enabled = uri != null && !busy, modifier = Modifier.fillMaxWidth()) { Text("Analizza") }
+            Button(shape = Sq, onClick = ::run, enabled = uri != null && !busy, modifier = Modifier.fillMaxWidth()) { Text("Analizza") }
             if (busy) {
                 Text(phase, style = MaterialTheme.typography.bodyMedium)
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
@@ -161,25 +161,25 @@ fun TranscribeScreen(sharedUri: Uri?, italian: Boolean, onDone: (Song) -> Unit, 
             result?.takeIf { it.notes.isNotEmpty() }?.let { r ->
                 val q = 60.0 / bpm / 4
                 val offset = Transcriber.gridOffset(r.notes, bpm) + shift * q
-                Card { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Panel { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${r.notes.size} note riconosciute", style = MaterialTheme.typography.titleMedium)
                     PitchStrip(r, tuning)
                     Text("Tempo: ${"%.1f".format(bpm)} BPM", style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OutlinedButton(onClick = { bpm /= 2 }) { Text("÷2") }
-                        OutlinedButton(onClick = { bpm -= 1 }) { Text("−1") }
-                        OutlinedButton(onClick = { bpm += 1 }) { Text("+1") }
-                        OutlinedButton(onClick = { bpm *= 2 }) { Text("×2") }
+                        OutlinedButton(shape = Sq, onClick = { bpm /= 2 }) { Text("÷2") }
+                        OutlinedButton(shape = Sq, onClick = { bpm -= 1 }) { Text("−1") }
+                        OutlinedButton(shape = Sq, onClick = { bpm += 1 }) { Text("+1") }
+                        OutlinedButton(shape = Sq, onClick = { bpm *= 2 }) { Text("×2") }
                     }
                     Text("Inizio della prima battuta: ${if (shift >= 0) "+" else ""}$shift sedicesimi (anacrusi)", style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OutlinedButton(onClick = { shift -= 1 }) { Text("◀ 1/16") }
-                        OutlinedButton(onClick = { shift += 1 }) { Text("1/16 ▶") }
-                        OutlinedButton(onClick = { shift -= 4 }) { Text("◀ 1/4") }
+                        OutlinedButton(shape = Sq, onClick = { shift -= 1 }) { Text("◀ 1/16") }
+                        OutlinedButton(shape = Sq, onClick = { shift += 1 }) { Text("1/16 ▶") }
+                        OutlinedButton(shape = Sq, onClick = { shift -= 4 }) { Text("◀ 1/4") }
                     }
                     Text("Prime note: " + r.notes.take(10).joinToString(" ") { Pitch.name(it.midi, 0, italian) },
                         style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = {
+                    Button(shape = Sq, onClick = {
                         val events = Transcriber.quantize(r.notes, bpm, offset)
                         val song = Song(id = "", title = fileName.substringBeforeLast('.').ifBlank { "Trascrizione" }, tuning = tuning,
                             bpm = bpm.roundToInt(), beats = if (beats == 6) 6 else beats, beatUnit = if (beats == 6) 8 else 4,

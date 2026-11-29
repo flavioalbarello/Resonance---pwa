@@ -91,4 +91,14 @@ class ScreensTest {
         rule.setContent { BassTheme { PracticeScreen(d, app.bassstudio.core.Progress(), Tunings.standard(4).strings, true, { _, _ -> }, {}, {}) } }
         shot("10-esercizio-dorico")
     }
+
+    @Test @Config(qualifiers = "+night") fun darkTheme() {
+        rule.setContent { BassTheme { EditorScreen(demo, italian = true, onSave = {}, onBack = {}) } }
+        shot("11-editor-scuro")
+    }
+
+    @Test @Config(qualifiers = "+night") fun darkExercises() {
+        rule.setContent { BassTheme { HomeTabs(true, {}, { ExercisesScreen(emptyMap(), Tunings.standard(6).strings, true, {}, {}) }) {} } }
+        shot("12-esercizi-scuro")
+    }
 }

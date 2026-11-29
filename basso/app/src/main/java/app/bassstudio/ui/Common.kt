@@ -31,6 +31,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -42,19 +48,70 @@ import java.io.File
 
 val Bravura = FontFamily(Font(R.font.bravura))
 
+val Garamond = FontFamily(Font(R.font.garamond, FontWeight.Normal), Font(R.font.garamond, FontWeight.Medium), Font(R.font.garamond, FontWeight.SemiBold))
+
+/** Angoli vivi: righe e riquadri da tipografia musicale, non pillole. */
+val Sq = RoundedCornerShape(3.dp)
+
+/**
+ * Due materiali, non due «temi»: di giorno la carta da musica (avorio, inchiostro, rosso sangue di
+ * bue delle indicazioni di prova); di sera l'ebano della tastiera, l'osso dei segnatasti, l'ottone.
+ */
 @Composable
 fun BassTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val scheme = if (dark) darkColorScheme(
-        primary = Color(0xFFE9B949), onPrimary = Color(0xFF231A00), secondary = Color(0xFF9CC3FF),
-        tertiary = Color(0xFFFF9E5A), surface = Color(0xFF15181F), background = Color(0xFF15181F),
-        onSurface = Color(0xFFE8E6E1), onSurfaceVariant = Color(0xFF9A9A9A), surfaceVariant = Color(0xFF252A34),
+        primary = Color(0xFFD9A441), onPrimary = Color(0xFF1A1208),
+        primaryContainer = Color(0xFF2B2418), onPrimaryContainer = Color(0xFFEDE4D3),
+        secondary = Color(0xFFB9AE98), onSecondary = Color(0xFF15120F),
+        secondaryContainer = Color(0xFFEDE4D3), onSecondaryContainer = Color(0xFF15120F),
+        tertiary = Color(0xFFD0573F), onTertiary = Color(0xFF15120F),
+        tertiaryContainer = Color(0xFF3A1F18), onTertiaryContainer = Color(0xFFF3D5CC),
+        background = Color(0xFF15120F), onBackground = Color(0xFFEDE4D3),
+        surface = Color(0xFF15120F), onSurface = Color(0xFFEDE4D3),
+        surfaceVariant = Color(0xFF221E18), onSurfaceVariant = Color(0xFFA39882),
+        surfaceContainerLowest = Color(0xFF110E0B), surfaceContainerLow = Color(0xFF1A1612),
+        surfaceContainer = Color(0xFF1D1914), surfaceContainerHigh = Color(0xFF221E18), surfaceContainerHighest = Color(0xFF29241D),
+        surfaceTint = Color(0xFF15120F),
+        outline = Color(0xFF6E6455), outlineVariant = Color(0xFF3A342B),
+        error = Color(0xFFE26A5A), onError = Color(0xFF15120F),
+        inverseSurface = Color(0xFFEDE4D3), inverseOnSurface = Color(0xFF15120F), inversePrimary = Color(0xFF9E2B25),
     ) else lightColorScheme(
-        primary = Color(0xFF8A5A00), secondary = Color(0xFF2E5AAC), tertiary = Color(0xFFE06A00),
-        surface = Color(0xFFFFFDF8), background = Color(0xFFFFFDF8), onSurface = Color(0xFF16130E),
-        onSurfaceVariant = Color(0xFF7A7468), surfaceVariant = Color(0xFFF1ECE2),
+        primary = Color(0xFF9E2B25), onPrimary = Color(0xFFF8F2E6),
+        primaryContainer = Color(0xFFE8DCC2), onPrimaryContainer = Color(0xFF1C1813),
+        secondary = Color(0xFF5E5446), onSecondary = Color(0xFFF8F2E6),
+        secondaryContainer = Color(0xFF1C1813), onSecondaryContainer = Color(0xFFF4EEE1),
+        tertiary = Color(0xFFB07A1F), onTertiary = Color(0xFFF8F2E6),
+        tertiaryContainer = Color(0xFFF1E0BC), onTertiaryContainer = Color(0xFF3A2806),
+        background = Color(0xFFF4EEE1), onBackground = Color(0xFF1C1813),
+        surface = Color(0xFFF4EEE1), onSurface = Color(0xFF1C1813),
+        surfaceVariant = Color(0xFFEAE2D1), onSurfaceVariant = Color(0xFF6B6152),
+        surfaceContainerLowest = Color(0xFFFAF6EC), surfaceContainerLow = Color(0xFFF0E9DA),
+        surfaceContainer = Color(0xFFEDE5D4), surfaceContainerHigh = Color(0xFFE8DFCC), surfaceContainerHighest = Color(0xFFE2D8C3),
+        surfaceTint = Color(0xFFF4EEE1),
+        outline = Color(0xFF8C8170), outlineVariant = Color(0xFFCFC5B2),
+        error = Color(0xFFB3261E), onError = Color(0xFFF8F2E6),
+        inverseSurface = Color(0xFF1C1813), inverseOnSurface = Color(0xFFF4EEE1), inversePrimary = Color(0xFFD9A441),
     )
-    MaterialTheme(colorScheme = scheme, content = content)
+    val base = Typography()
+    fun serif(t: TextStyle, w: FontWeight = FontWeight.Medium) = t.copy(fontFamily = Garamond, fontWeight = w, letterSpacing = 0.sp)
+    val type = base.copy(
+        displaySmall = serif(base.displaySmall), headlineLarge = serif(base.headlineLarge), headlineMedium = serif(base.headlineMedium),
+        headlineSmall = serif(base.headlineSmall), titleLarge = serif(base.titleLarge, FontWeight.SemiBold).copy(fontSize = 26.sp),
+        titleMedium = serif(base.titleMedium, FontWeight.SemiBold).copy(fontSize = 19.sp),
+        labelSmall = base.labelSmall.copy(letterSpacing = 1.2.sp),
+    )
+    val shapes = Shapes(extraSmall = RoundedCornerShape(2.dp), small = Sq, medium = RoundedCornerShape(4.dp), large = RoundedCornerShape(4.dp), extraLarge = RoundedCornerShape(6.dp))
+    MaterialTheme(colorScheme = scheme, typography = type, shapes = shapes, content = content)
+}
+
+/** Riquadro da libreria: filetto sottile al posto dell'ombra. */
+@Composable
+fun Panel(modifier: Modifier = Modifier, accent: Boolean = false, content: @Composable () -> Unit) {
+    androidx.compose.material3.Surface(modifier, shape = Sq,
+        color = if (accent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(if (accent) 1.dp else 0.5.dp,
+            if (accent) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant)) { content() }
 }
 
 object Prefs {
