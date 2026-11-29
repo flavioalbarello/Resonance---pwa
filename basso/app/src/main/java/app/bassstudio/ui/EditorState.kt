@@ -183,4 +183,20 @@ class EditorState(initial: Song, private val onChange: (Song) -> Unit) {
     }
 
     fun update(f: (Song) -> Song) = edit(f(song))
+
+    /**
+     * Sposta tutte le stanghette di un sedicesimo: si allunga (o accorcia) la pausa iniziale.
+     * Serve quando la trascrizione ha messo l'«uno» nel posto sbagliato.
+     */
+    fun shiftBars(dir: Int) {
+        val ev = song.events.toMutableList()
+        val lead = ev.firstOrNull()?.takeIf { it.note == null }
+        if (dir > 0) {
+            if (lead != null) ev[0] = lead.copy(dur = lead.dur + 1) else ev.add(0, Event(1, null))
+        } else {
+            if (lead == null) { message = "Non c'è una pausa iniziale da accorciare"; return }
+            if (lead.dur > 1) ev[0] = lead.copy(dur = lead.dur - 1) else ev.removeAt(0)
+        }
+        edit(song.copy(events = ev))
+    }
 }

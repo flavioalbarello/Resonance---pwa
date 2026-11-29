@@ -122,6 +122,8 @@ fun EditorScreen(initial: Song, italian: Boolean, onSave: (Song) -> Unit, onBack
                             DropdownMenuItem(text = { Text("Accordatura e corde") }, onClick = { menu = false; tuningDialog = true })
                             DropdownMenuItem(text = { Text("Trasporta") }, onClick = { menu = false; transposeDialog = true })
                             DropdownMenuItem(text = { Text("Spartito → tab: ricalcola diteggiatura") }, onClick = { menu = false; refretDialog = true })
+                            DropdownMenuItem(text = { Text("Battute: sposta le note di 1/16 a sinistra") }, onClick = { st.shiftBars(-1) })
+                            DropdownMenuItem(text = { Text("Battute: sposta le note di 1/16 a destra") }, onClick = { st.shiftBars(1) })
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text("Esporta tab di testo") }, onClick = { menu = false; shareText(ctx, st.song.title, AsciiTab.export(st.song)) })
                             DropdownMenuItem(text = { Text("Esporta MusicXML (MuseScore, Guitar Pro)") }, onClick = {

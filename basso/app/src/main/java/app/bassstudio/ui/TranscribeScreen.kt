@@ -71,6 +71,8 @@ fun TranscribeScreen(sharedUri: Uri?, italian: Boolean, onDone: (Song) -> Unit, 
     var autoBpm by remember { mutableStateOf(true) }
     var manualBpm by remember { mutableFloatStateOf(100f) }
     var sensitivity by remember { mutableFloatStateOf(0.5f) }
+    var restSens by remember { mutableFloatStateOf(0.5f) }
+    var autoBars by remember { mutableStateOf(true) }
     var phase by remember { mutableStateOf("") }
     var progress by remember { mutableFloatStateOf(0f) }
     var busy by remember { mutableStateOf(false) }
@@ -113,6 +115,7 @@ fun TranscribeScreen(sharedUri: Uri?, italian: Boolean, onDone: (Song) -> Unit, 
                 val st = Transcriber.Settings(
                     lowestMidi = tuning.first() - 1, highestMidi = tuning.last() + 24,
                     threshold = 0.10 + sensitivity * 0.12, silenceDb = -30.0 - sensitivity * 20,
+                    release = 0.08 + restSens * 0.24,
                 )
                 val r = withContext(Dispatchers.Default) {
                     Transcriber.transcribe(dec.samples, dec.sampleRate, st, if (autoBpm) null else manualBpm.toDouble()) { progress = it }
@@ -151,6 +154,8 @@ fun TranscribeScreen(sharedUri: Uri?, italian: Boolean, onDone: (Song) -> Unit, 
                 }
                 Text("Sensibilità: ${(sensitivity * 100).roundToInt()}% (più alta = prende anche le note deboli e ghost)", style = MaterialTheme.typography.labelMedium)
                 Slider(sensitivity, { sensitivity = it })
+                Text("Pause: ${(restSens * 100).roundToInt()}% (più alta = ogni nota staccata diventa nota + pausa; più bassa = legato)", style = MaterialTheme.typography.labelMedium)
+                Slider(restSens, { restSens = it })
             } }
             Button(shape = Sq, onClick = ::run, enabled = uri != null && !busy, modifier = Modifier.fillMaxWidth()) { Text("Analizza") }
             if (busy) {
@@ -160,7 +165,10 @@ fun TranscribeScreen(sharedUri: Uri?, italian: Boolean, onDone: (Song) -> Unit, 
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             result?.takeIf { it.notes.isNotEmpty() }?.let { r ->
                 val q = 60.0 / bpm / 4
-                val offset = Transcriber.gridOffset(r.notes, bpm) + shift * q
+                val measureTicks = if (beats == 6) 12 else beats * 4
+                val grid = Transcriber.gridOffset(r.notes, bpm)
+                val auto = if (autoBars) Transcriber.downbeatShift(r.notes, bpm, grid, measureTicks) else 0
+                val offset = grid - auto * q + shift * q
                 Panel { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${r.notes.size} note riconosciute", style = MaterialTheme.typography.titleMedium)
                     PitchStrip(r, tuning)
@@ -171,7 +179,11 @@ fun TranscribeScreen(sharedUri: Uri?, italian: Boolean, onDone: (Song) -> Unit, 
                         OutlinedButton(shape = Sq, onClick = { bpm += 1 }) { Text("+1") }
                         OutlinedButton(shape = Sq, onClick = { bpm *= 2 }) { Text("×2") }
                     }
-                    Text("Inizio della prima battuta: ${if (shift >= 0) "+" else ""}$shift sedicesimi (anacrusi)", style = MaterialTheme.typography.labelLarge)
+                    FilterChip(autoBars, { autoBars = !autoBars; shift = 0 }, { Text("Trova da solo dove cominciano le battute (sperimentale)") })
+                    Text(if (autoBars) "Il brano parte ${auto} sedicesimi prima del primo movimento" + (if (shift != 0) " · correzione a mano ${if (shift > 0) "+" else ""}$shift" else "")
+                        else "Prima nota sul primo movimento" + (if (shift != 0) " · correzione ${if (shift > 0) "+" else ""}$shift sedicesimi" else ""),
+                        style = MaterialTheme.typography.labelLarge)
+                    Text("Se le stanghette non cadono dove senti l'«uno», spostale:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         OutlinedButton(shape = Sq, onClick = { shift -= 1 }) { Text("◀ 1/16") }
                         OutlinedButton(shape = Sq, onClick = { shift += 1 }) { Text("1/16 ▶") }

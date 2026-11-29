@@ -18,13 +18,15 @@ object Transcriber {
     const val SR = 11025
 
     data class Frame(val time: Double, val midi: Double?, val rms: Double, val clarity: Double)
-    data class RawNote(val start: Double, val end: Double, val midi: Int)
+    data class RawNote(val start: Double, val end: Double, val midi: Int, val level: Double = 1.0)
     data class Settings(
         val lowestMidi: Int = 18,
         val highestMidi: Int = 79,
         val threshold: Double = 0.15,
         val silenceDb: Double = -40.0,
-        val minNoteSec: Double = 0.06,
+        val minNoteSec: Double = 0.08,
+        /** La nota finisce quando scende sotto questa frazione del suo picco: è ciò che fa vedere le pause. */
+        val release: Double = 0.2,
     )
     data class Result(val frames: List<Frame>, val notes: List<RawNote>, val bpm: Double, val offset: Double)
 
@@ -158,30 +160,73 @@ object Transcriber {
             if (rms[i] > prevMin * 1.6 && rms[i] > rms[i - 1] * 1.15 && med[i] != null) onset[i] = true
         }
         val hop = if (n > 1) frames[1].time - frames[0].time else 0.01
+        // inviluppo smussato: il volume misurato oscilla di qualche punto per i battimenti delle armoniche
+        val smooth = DoubleArray(n) { i -> (max(0, i - 2)..min(n - 1, i + 2)).sumOf { rms[it] } / (min(n - 1, i + 2) - max(0, i - 2) + 1) }
         val notes = mutableListOf<RawNote>()
-        var curStart = -1; var vals = mutableListOf<Double>(); var lastVoiced = -1
+        var curStart = -1; var vals = mutableListOf<Double>(); var lastVoiced = -1; var lastEnd = -1
+        /** L'attacco vero: dove l'energia risale di più nei fotogrammi appena prima (la coda della nota
+         *  precedente fa riconoscere la nuova altezza in ritardo). */
+        fun attackBefore(i: Int): Int {
+            var best = i; var bestRatio = 1.2
+            for (k in i downTo maxOf(lastEnd + 2, i - 12, 2)) {
+                val ratio = rms[k] / max(1e-9, rms[k - 2])
+                if (ratio > bestRatio) { bestRatio = ratio; best = k }
+            }
+            return best
+        }
+        /** Il rilascio vero: dove il suono ha cominciato a scendere in fretta, prima di toccare la soglia. */
+        fun releaseStart(i: Int): Int {
+            var k = i
+            while (k - 1 > curStart + 2 && smooth[k - 1] > smooth[k] * 1.025) k--
+            return k
+        }
+        var peak = 0.0
+        // dopo una nota chiusa dal rilascio, la sua coda non deve rinascere come nota nuova
+        var tailOf: Int? = null
         fun close(endIdx: Int) {
             if (curStart >= 0 && vals.isNotEmpty()) {
                 val st0 = frames[curStart].time - hop / 2; val en = frames[endIdx].time + hop / 2
-                if (en - st0 >= st.minNoteSec) notes += RawNote(st0, en, vals.sorted()[vals.size / 2].roundToInt())
+                if (en - st0 >= st.minNoteSec) notes += RawNote(st0, en, vals.sorted()[vals.size / 2].roundToInt(), peak)
+                lastEnd = endIdx
             }
-            curStart = -1; vals = mutableListOf()
+            curStart = -1; vals = mutableListOf(); peak = 0.0
+        }
+        fun open(i: Int, v: Double) {
+            val a = attackBefore(i)
+            // la nota precedente finisce dove attacca questa
+            if (notes.isNotEmpty() && a < i) {
+                val last = notes.last()
+                val at = frames[a].time - hop / 2
+                if (last.end > at && at > last.start) notes[notes.size - 1] = last.copy(end = at)
+            }
+            curStart = a; vals.add(v); lastVoiced = i; peak = rms[i]; tailOf = null
         }
         var i = 0
         var cooldown = 0
         while (i < n) {
             val v = med[i]
+            if (curStart >= 0) peak = max(peak, rms[i])
+            // rilascio: il suono è sceso molto sotto il picco della nota (dito alzato o smorzato)
+            if (v != null && curStart >= 0 && i - curStart >= 3 && rms[i] < peak * st.release) {
+                val pitch = vals.sorted()[vals.size / 2].roundToInt()
+                close(releaseStart(i)); tailOf = pitch; i++; continue
+            }
             if (v == null) {
                 if (curStart >= 0 && i - lastVoiced >= 3) close(lastVoiced)
+                if (curStart < 0) tailOf = null
                 i++; continue
             }
-            if (curStart < 0) { curStart = i; vals.add(v); lastVoiced = i; cooldown = 4; i++; continue }
+            if (curStart < 0) {
+                val t = tailOf
+                if (t != null && abs(v - t) < 0.6 && !onset[i]) { i++; continue }
+                open(i, v); cooldown = 4; i++; continue
+            }
             val cur = vals.sorted()[vals.size / 2].roundToInt()
             // cambio d'altezza stabile per 3 fotogrammi
             val changed = abs(v - cur) > 0.6 && (i until min(n, i + 3)).all { k -> med[k]?.let { abs(it - v) < 0.6 } == true }
             if (changed || (onset[i] && cooldown <= 0 && vals.size >= 4)) {
                 close(lastVoiced)
-                curStart = i; vals.add(v); lastVoiced = i; cooldown = 4; i++; continue
+                open(i, v); cooldown = 4; i++; continue
             }
             if (abs(v - cur) <= 0.6) vals.add(v)
             lastVoiced = i; cooldown--; i++
@@ -247,9 +292,8 @@ object Transcriber {
         for (i in 0 until qs.size - 1) {
             val a = qs[i]; val b = qs[i + 1]
             if (a.e > b.s) a.e = b.s
-            // piccoli vuoti dentro la frase: la nota tiene fino alla seguente
-            val gap = b.s - a.e; val len = a.e - a.s
-            if (gap in 1..max(1, len / 2) && gap <= 2) a.e = b.s
+            // un sedicesimo di vuoto è quasi sempre arrotondamento, non una pausa scritta
+            if (b.s - a.e == 1 && a.e - a.s >= 2) a.e = b.s
         }
         val events = mutableListOf<Event>()
         var t = 0
@@ -259,6 +303,39 @@ object Transcriber {
             t = max(t, n.e)
         }
         return events
+    }
+
+    /**
+     * Dove comincia la battuta: lo spostamento (in sedicesimi) che mette sui tempi forti le note più
+     * lunghe e più forti. Il basso tende a suonare la fondamentale sul primo movimento: è un indizio,
+     * non una certezza, per questo è un'opzione e si corregge a mano.
+     */
+    fun downbeatShift(notes: List<RawNote>, bpm: Double, offset: Double, measureTicks: Int): Int {
+        if (notes.size < 4) return 0
+        val q = 60.0 / bpm / 4
+        val top = notes.maxOf { it.level }.coerceAtLeast(1e-9)
+        data class N(val tick: Int, val len: Int, val w: Double)
+        val ns = notes.map { n ->
+            val s = ((n.start - offset) / q).roundToInt()
+            N(s, max(1, ((n.end - n.start) / q).roundToInt()), 0.4 + 0.6 * n.level / top)
+        }
+        val beat = if (measureTicks % 3 == 0 && measureTicks != 12) 4 else if (measureTicks == 12) 6 else 4
+        var best = 0; var bestScore = Double.NEGATIVE_INFINITY
+        for (shift in 0 until measureTicks) {
+            var score = 0.0
+            ns.forEach { n ->
+                val pos = Math.floorMod(n.tick + shift, measureTicks)
+                val w = when {
+                    pos == 0 -> 3.0
+                    pos % beat == 0 -> 1.2
+                    pos % 2 == 0 -> 0.4
+                    else -> 0.0
+                }
+                score += w * n.w * kotlin.math.sqrt(n.len.toDouble())
+            }
+            if (score > bestScore + 1e-9) { bestScore = score; best = shift }
+        }
+        return best
     }
 
     fun transcribe(mono: FloatArray, sr: Int, st: Settings = Settings(), bpmOverride: Double? = null, progress: (Float) -> Unit = {}): Result {
